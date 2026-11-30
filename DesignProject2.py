@@ -4,29 +4,34 @@
 #It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
 #Good luck!
 from machine import Pin, ADC, PWM, I2C
+from neopixel import NeoPixel
 from mfrc522 import MFRC522
 from pico_i2c_lcd import I2cLcd
 from time import sleep
 from random import randint, uniform
 
 
-onPin = 1
-buttonPin = 2
+onPin = 20
+buttonPin = 15
+ledPin = 16
+ledStripPin = 20
 micPin = 26
 speakerPin = 15
 
-sdaPin = 3
-sclPin = 4
+sdaPin = 0
+sclPin = 1
 
-sckPin = 5
-misoPin = 6
-mosiPin = 7
-csPin = 8
-rstPin = 9
+sckPin = 10
+misoPin = 12
+mosiPin = 11
+csPin = 13
+rstPin = 14
 
 
 onOff = Pin(onPin, Pin.OUT)
 button = Pin(buttonPin, Pin.IN, Pin.PULL_DOWN)
+led = Pin(ledPin, Pin.OUT)
+ledStrip = NeoPixel(Pin(ledStripPin), 8)
 mic = ADC(Pin(micPin))
 speaker = PWM(Pin(speakerPin))
 
@@ -34,7 +39,7 @@ i2c = I2C(0, sda = Pin(sdaPin), scl=Pin(sclPin), freq = 40000)
 i2cAddr = i2c.scan()[0]
 lcd = I2cLcd(i2c, i2cAddr, 2, 16)
 
-scanner = MFRC522(spi_id=0, sck=sckPin, miso=misoPin, mosi=mosiPin, cs=csPin, rst=rstPin)
+scanner = MFRC522(spi_id=1, sck=sckPin, miso=misoPin, mosi=mosiPin, cs=csPin, rst=rstPin)
 
 class player:
     def __init__(self, uid):
@@ -67,7 +72,7 @@ class player:
     def checkWin(self):
         return self.winCon
 
-def lcdType(lcd, text, delay = 0.1):
+def lcdType(lcd, text, delay = 0.01):
     words =  text.split(' ')
     count = 16
     line = False
@@ -84,19 +89,24 @@ def lcdType(lcd, text, delay = 0.1):
         for i in word:
             lcd.putstr(i)
             count -= 1
-            sleep(delay)  
+            sleep(delay)
+    sleep(0.5)
+    lcd.clear()
 
 def rfidScan(): #scan RFID, num players, create objects
     playList = []
     idList = []
     scanner.init()
-    (stat, tag_type) = scanner.request(reader.REQIDL)
-    while(button.value() == 0):
-        if(rfidVal in rfidList):
-            print("Player already registered")
-        else:
-            playList.append(player(rfid.read_id()))
-    if(rfidList.length() == 0):
+    while(True):#button.value() == 1):
+        (stat, tag_type) = scanner.request(scanner.REQIDL)
+        if stat == scanner.OK:
+            (stat, rfidVal) = scanner.SelectTagSN()
+            if(rfidVal in idList):
+                print("Player already registered")
+            else:
+                playList.append(player(rfidVal))
+                idList.append(rfidVal)
+    if(len(rfidList) == 0):
         print("No players registered, please register players")
         rfidScan()
     return playList, idList
@@ -121,6 +131,8 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     change = round(((mic.read_u16() - 50000)/1000), 3)  #tune these numbers, random guess rn
                     speed += uniform(-change, change)
                 sleep(speed/5)
+    while(button.value() == 1):
+        led.on()
     if(currNote == correctNote):
         p.changeScore(1)
         #some message
@@ -131,12 +143,11 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
 
 while True:
     #prints first time switch is turned on, while loop runs after until turned of
-    lcdType(lcd, """You are an employee at a music factory. Your job is to tune the instruments that are being produced.
-    It is promotion season and everyone is fighting for the limited spot, so you better perform well
-    It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
-    Good luck!""")
-
     if(onOff.value() == 1):
+        lcdType(lcd, """You are an employee at a music factory. Your job is to tune the instruments that are being produced. 
+It is promotion season and everyone is fighting for the limited spot, so you better perform well. 
+It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
+   Good luck!""")
         playerList = []
         rfidList = []
         anyWin = False

@@ -68,29 +68,29 @@ class player:
         return self.winCon
 
 def lcdType(lcd, text, delay = 0.1):
-    list =  text.split(' ')
-    count = 0
-    length = 0
-    line = 0
-    while count < len(list):
-        word = list[count]
-        length = length + len(word) + 1
-        if length > 16:
-            if line == 0:
-                lcd.move_to(0,1)
-            else:
-                lcd.move_to(0,0)
-            length = 0
+    words =  text.split(' ')
+    count = 16
+    line = False
+    for word in words:
+        word = word + " "
+        length = len(word)
+        charLeft = count - length
+        if(charLeft < 0 and length <= 16):
+            lcd.putstr(' '*count)
+            count = 16
+            if(line):
+                lcd.clear()
+            line = not(line)
         for i in word:
             lcd.putstr(i)
-            sleep(delay)
-        lcd.putstr(' ')
-        count +=1
+            count -= 1
+            sleep(delay)  
 
 def rfidScan(): #scan RFID, num players, create objects
     playList = []
     idList = []
     scanner.init()
+    (stat, tag_type) = scanner.request(reader.REQIDL)
     while(button.value() == 0):
         if(rfidVal in rfidList):
             print("Player already registered")
@@ -121,7 +121,7 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     change = round(((mic.read_u16() - 50000)/1000), 3)  #tune these numbers, random guess rn
                     speed += uniform(-change, change)
                 sleep(speed/5)
-    if(currNote == correctNotei):
+    if(currNote == correctNote):
         p.changeScore(1)
         #some message
     else:

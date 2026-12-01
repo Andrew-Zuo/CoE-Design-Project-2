@@ -129,12 +129,13 @@ def rfidScan(): #scan RFID, num players, create objects
         if stat == scanner.OK:
             (stat, rfidVal) = scanner.SelectTagSN()
             if(rfidVal in idList):
-                print("Player already registered")
+                lcdType(lcd, "Player already registered.")
             else:
+                lcdType(lcd, "Player successfully registered.")
                 playList.append(player(rfidVal))
                 idList.append(rfidVal)
     if(len(idList) == 0):
-        print("No players registered, please register players")
+        lcdType(lcd, "No players registered, please register players")
         rfidScan()
     return playList, idList
 
@@ -151,11 +152,18 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
     lcdType(lcd, "Okay, here we go.")
     currNote = 0
     end = False
+    change = 0
     while(button.value() == 1):
         speed = s
         speaker.duty_u16(32768)
+        if(button.value() == 0):
+                end = True
+                break
         for i in range(len(level)*2-1):
             if end:
+                break
+            if(button.value() == 0):
+                end = True
                 break
             if(i < len(level)):
                 currNote = i
@@ -174,14 +182,28 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     ledStrip[currNote] = stripList[currNote]
                 ledStrip.write()
             speaker.freq(level[currNote])
+            if(button.value() == 0):
+                end = True
+                break
+            if(mic.read_u16() < 27500):
+                change = round(((mic.read_u16())*3/200000), 3)  #tune these numbers, random guess rn
+                if(speed <= .3 or speed - change <= 0):
+                    speed += uniform(0, change)
+                elif(speed >= .7 or speed + change >= 1):
+                    speed += uniform(-change, 0)
+                else:
+                    speed += uniform(-change, change)
+            if(button.value() == 0):
+                end = True
+                break
             for i in range(5):
+                sleep(speed/5)
                 if(button.value() == 0):
                     end = True
                     break
-                if(mic.read_u16() > 50000):
-                    change = round(((mic.read_u16() - 50000)/1000), 3)  #tune these numbers, random guess rn
-                    speed += uniform(-change, change)
-                sleep(speed/5)
+            print(change)
+            print(mic.read_u16())
+            print(speed)
     sleep(0.25)
     speaker.duty_u16(0)
     while(button.value() == 0):

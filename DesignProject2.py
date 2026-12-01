@@ -11,12 +11,12 @@ from time import sleep
 from random import randint, uniform
 
 
-onPin = 20
+onOffPin = 20
 buttonPin = 15
 ledPin = 16
-ledStripPin = 20
+ledStripPin = 2
 micPin = 26
-speakerPin = 15
+speakerPin = 3
 
 sdaPin = 0
 sclPin = 1
@@ -28,8 +28,8 @@ csPin = 13
 rstPin = 14
 
 
-onOff = Pin(onPin, Pin.OUT)
-button = Pin(buttonPin, Pin.IN, Pin.PULL_DOWN)
+onOff = Pin(onOffPin, Pin.OUT)
+button = Pin(buttonPin, Pin.IN, Pin.PULL_UP)
 led = Pin(ledPin, Pin.OUT)
 ledStrip = NeoPixel(Pin(ledStripPin), 8)
 mic = ADC(Pin(micPin))
@@ -39,7 +39,23 @@ i2c = I2C(0, sda = Pin(sdaPin), scl=Pin(sclPin), freq = 40000)
 i2cAddr = i2c.scan()[0]
 lcd = I2cLcd(i2c, i2cAddr, 2, 16)
 
+off = (0, 0, 0) #Off
+red = (255, 0, 0)#Red
+orange = (255, 165, 0) #Orange
+yellow = (255, 255, 0) #Yellow
+green = (0, 255, 25)#Green
+blue = (0, 0, 255)#Blue
+purple = (128, 0, 128) #Purple
+magenta = (255, 0, 255) #Magenta
+white = (255, 255, 255) #White
+stripList = [red, orange, yellow, green, blue, purple, magenta, white]
+
 scanner = MFRC522(spi_id=1, sck=sckPin, miso=misoPin, mosi=mosiPin, cs=csPin, rst=rstPin)
+
+CMaj = [131, 147, 165, 175, 196, 220, 247, 262]
+EbMaj = []
+Amin = []
+levelList = [CMaj, EbMaj, Amin, ]
 
 class player:
     def __init__(self, uid):
@@ -47,14 +63,14 @@ class player:
         self.score = 0
         self.winCon = False
         self.level = 0
-        self.speed = 0
+        self.speed = .5
 
     def getID(self):
         return self.uid
     def getScore(self):
         return self.score
     def getLevel(self):
-        return self.level
+        return levelList[self.level]
     def getSpeed(self):
         return self.speed
 
@@ -72,7 +88,18 @@ class player:
     def checkWin(self):
         return self.winCon
 
-def lcdType(lcd, text, delay = 0.01):
+def clearStrip():
+    ledStrip[0] = off
+    ledStrip[1] = off
+    ledStrip[2] = off
+    ledStrip[3] = off
+    ledStrip[4] = off
+    ledStrip[5] = off
+    ledStrip[6] = off
+    ledStrip[7] = off
+    ledStrip.write()
+
+def lcdType(lcd, text, delay = 0.05):
     words =  text.split(' ')
     count = 16
     line = False
@@ -97,7 +124,7 @@ def rfidScan(): #scan RFID, num players, create objects
     playList = []
     idList = []
     scanner.init()
-    while(True):#button.value() == 1):
+    while(button.value() == 1):
         (stat, tag_type) = scanner.request(scanner.REQIDL)
         if stat == scanner.OK:
             (stat, rfidVal) = scanner.SelectTagSN()
@@ -106,44 +133,72 @@ def rfidScan(): #scan RFID, num players, create objects
             else:
                 playList.append(player(rfidVal))
                 idList.append(rfidVal)
-    if(len(rfidList) == 0):
+    if(len(idList) == 0):
         print("No players registered, please register players")
         rfidScan()
     return playList, idList
 
 def game(level, playNum, s): #level - list containing scale, p - player number in list, s - speed
     #print to LCD screen
-    lcdType(lcd, f"Player {playNum + 1} clocked into shift, get ready to tune this instrument")
+    lcdType(lcd, f"Player {playNum + 1} clocked into shift, get ready to tune this instrument!")
     lcd.clear()
-    lcdType(lcd, "here is your note, make sure you get this right")
-    correctNote = randint(0, level.length()-1)
+    lcdType(lcd, "Here is your note, make sure you remember this.")
+    correctNote = randint(0, len(level)-1)
+    speaker.freq(level[correctNote])
+    speaker.duty_u16(32768)
+    sleep(0.75)
+    speaker.duty_u16(0)
+    lcdType(lcd, "Okay, here we go.")
     currNote = 0
-    while(button.value() == 0):
+    end = False
+    while(button.value() == 1):
         speed = s
+        speaker.duty_u16(32768)
         for i in range(len(level)*2-1):
+            if end:
+                break
             if(i < len(level)):
                 currNote = i
+                if(currNote != 0):
+                    ledStrip[currNote] = stripList[currNote]
+                    ledStrip[currNote - 1] = off
+                else:
+                    ledStrip[currNote] = stripList[currNote]
+                ledStrip.write()
             if(i >= len(level)):
                 currNote = len(level) - (i - len(level) + 1)
+                if(currNote != len(level)-1):
+                    ledStrip[currNote] = stripList[currNote]
+                    ledStrip[currNote + 1] = off
+                else:
+                    ledStrip[currNote] = stripList[currNote]
+                ledStrip.write()
             speaker.freq(level[currNote])
             for i in range(5):
+                if(button.value() == 0):
+                    end = True
+                    break
                 if(mic.read_u16() > 50000):
                     change = round(((mic.read_u16() - 50000)/1000), 3)  #tune these numbers, random guess rn
                     speed += uniform(-change, change)
                 sleep(speed/5)
-    while(button.value() == 1):
+    sleep(0.25)
+    speaker.duty_u16(0)
+    while(button.value() == 0):
         led.on()
+    led.off()
+    clearStrip()
     if(currNote == correctNote):
-        p.changeScore(1)
-        #some message
+        playerList[p].changeScore(1)
+        lcdType(lcd, "Correct! One point towards that promotion")
     else:
-        p.changeScore(-1)
-        #some message
+        playerList[p].changeScore(-1)
+        lcdType(lcd, "Incorrect. Your boss didn't like that...")
 
 
 while True:
     #prints first time switch is turned on, while loop runs after until turned of
-    if(onOff.value() == 1):
+    if(True):#onOff.value() == 1):
         lcdType(lcd, """You are an employee at a music factory. Your job is to tune the instruments that are being produced. 
 It is promotion season and everyone is fighting for the limited spot, so you better perform well. 
 It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
@@ -151,12 +206,17 @@ It takes a lot of effort to tune to the right pitch, and your coworkers will be 
         playerList = []
         rfidList = []
         anyWin = False
-        lcdType(lcd, "Welcome")
+        lcdType(lcd, "Welcome! Please Scan In.")
     playerList, rfidList = rfidScan()
     #main game loop
     p = 0
     tot = 0
     while(anyWin == False):
         p = tot % len(playerList)
-        game(playerList[p].getLevel(), playerList[p], playerList[p].getSpeed())
+        game(playerList[p].getLevel(), p, playerList[p].getSpeed())
+        if(playerList[p].getScore() >= 2):
+            playerList[p].win()
+            anyWin = True
         tot += 1
+    lcdType(lcd, f"Congratulations Player {p + 1} for getting that promotion!!! Better luck next time everyone else.")
+

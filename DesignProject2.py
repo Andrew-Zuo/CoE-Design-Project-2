@@ -142,23 +142,24 @@ def rfidScan(): #scan RFID, num players, create objects
 def game(level, playNum, s): #level - list containing scale, p - player number in list, s - speed
     #print to LCD screen
     lcdType(lcd, f"Player {playNum + 1} clocked into shift, get ready to tune this instrument!")
-    lcd.clear()
-    lcdType(lcd, "Here is your note, make sure you remember this.")
+    lcdType(lcd, "Here is your note.")
     correctNote = randint(0, len(level)-1)
     speaker.freq(level[correctNote])
     speaker.duty_u16(32768)
     sleep(0.75)
     speaker.duty_u16(0)
     lcdType(lcd, "Okay, here we go.")
+    sleep(0.15)
     currNote = 0
     end = False
     change = 0
-    while(button.value() == 1):
+    tries = 0
+    while(button.value() == 1 or tries < 3):
         speed = s
         speaker.duty_u16(32768)
         if(button.value() == 0):
-                end = True
-                break
+            end = True
+            break
         for i in range(len(level)*2-1):
             if end:
                 break
@@ -204,18 +205,23 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
             print(change)
             print(mic.read_u16())
             print(speed)
+        tries += 1
     sleep(0.25)
     speaker.duty_u16(0)
     while(button.value() == 0):
         led.on()
     led.off()
     clearStrip()
-    if(currNote == correctNote):
+    if tries == 3:
+        playerList[p].changeScore(-1)
+        lcdType(lcd, "You can't take that long!")
+    elif(currNote == correctNote):
         playerList[p].changeScore(1)
         lcdType(lcd, "Correct! One point towards that promotion")
     else:
         playerList[p].changeScore(-1)
         lcdType(lcd, "Incorrect. Your boss didn't like that...")
+    lcdType(lcd, f"Player {playNum + 1}: {playerList[playNum].getScore()}")
 
 
 while True:
@@ -241,4 +247,3 @@ It takes a lot of effort to tune to the right pitch, and your coworkers will be 
             anyWin = True
         tot += 1
     lcdType(lcd, f"Congratulations Player {p + 1} for getting that promotion!!! Better luck next time everyone else.")
-

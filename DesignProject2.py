@@ -53,9 +53,10 @@ stripList = [red, orange, yellow, green, blue, purple, magenta, white]
 scanner = MFRC522(spi_id=1, sck=sckPin, miso=misoPin, mosi=mosiPin, cs=csPin, rst=rstPin)
 
 CMaj = [131, 147, 165, 175, 196, 220, 247, 262]
-EbMaj = []
-Amin = []
-levelList = [CMaj, EbMaj, Amin, ]
+EbMaj = [156, 175, 196, 208, 233, 262, 294, 311]
+Amin = [110, 123, 131, 147, 165, 175, 196, 220]
+Chromatic = [131, 139, 147, 156, 165, 175, 185, 196]
+levelList = [CMaj, EbMaj, Amin, Chromatic]
 
 class player:
     def __init__(self, uid):
@@ -73,6 +74,15 @@ class player:
         return levelList[self.level]
     def getSpeed(self):
         return self.speed
+
+    def setID(self, uid):
+        self.uid = uid
+    def setScore(self, score):
+        self.score = score
+    def setLevel(self, level):
+        self.level = level
+    def setSpeed(self, speed):
+        self.speed = speed
 
     def changeLevel(self, levelChange):
         self.level += levelChange
@@ -188,9 +198,9 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                 break
             if(mic.read_u16() < 27500):
                 change = round(((mic.read_u16())*3/200000), 3)  #tune these numbers, random guess rn
-                if(speed <= .3 or speed - change <= 0):
+                if(speed <= playerList[p].getSpeed()*.25 or speed - change <= 0):
                     speed += uniform(0, change)
-                elif(speed >= .7 or speed + change >= 1):
+                elif(speed >= playerList[p].getSpeed()*2 or speed + change >= playerList[p].getSpeed()*3):
                     speed += uniform(-change, 0)
                 else:
                     speed += uniform(-change, change)
@@ -214,12 +224,20 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
     clearStrip()
     if tries == 3:
         playerList[p].changeScore(-1)
+        playerList[p].changeSpeed(-.1 if playerList[p].getSpeed() > 0.1 else 0)
         lcdType(lcd, "You can't take that long!")
     elif(currNote == correctNote):
         playerList[p].changeScore(1)
+        if(playerList[p].getLevel() == len(levelList) - 1):
+            playerList[p].setLevel(0)
+            playerList[p].changeSpeed(0.3)
+        else:
+            playerList[p].changeLevel(1)
+        playerList[p].changeSpeed(.1)
         lcdType(lcd, "Correct! One point towards that promotion")
     else:
         playerList[p].changeScore(-1)
+        playerList[p].changeSpeed(-.1 if playerList[p].getSpeed() > 0.1 else 0)
         lcdType(lcd, "Incorrect. Your boss didn't like that...")
     lcdType(lcd, f"Player {playNum + 1}: {playerList[playNum].getScore()}")
 
@@ -227,10 +245,12 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
 while True:
     #prints first time switch is turned on, while loop runs after until turned of
     if(True):#onOff.value() == 1):
+        '''
         lcdType(lcd, """You are an employee at a music factory. Your job is to tune the instruments that are being produced. 
 It is promotion season and everyone is fighting for the limited spot, so you better perform well. 
 It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
    Good luck!""")
+        '''
         playerList = []
         rfidList = []
         anyWin = False
@@ -242,7 +262,7 @@ It takes a lot of effort to tune to the right pitch, and your coworkers will be 
     while(anyWin == False):
         p = tot % len(playerList)
         game(playerList[p].getLevel(), p, playerList[p].getSpeed())
-        if(playerList[p].getScore() >= 2):
+        if(playerList[p].getScore() >= 5):
             playerList[p].win()
             anyWin = True
         tot += 1

@@ -183,6 +183,7 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     ledStrip[currNote - 1] = off
                 else:
                     ledStrip[currNote] = stripList[currNote]
+                    ledStrip[currNote + 1] = off
                 ledStrip.write()
             if(i >= len(level)):
                 currNote = len(level) - (i - len(level) + 1)

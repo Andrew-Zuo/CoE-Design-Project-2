@@ -71,7 +71,7 @@ class player:
     def getScore(self):
         return self.score
     def getLevel(self):
-        return levelList[self.level]
+        return self.level
     def getSpeed(self):
         return self.speed
 
@@ -164,13 +164,13 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
     end = False
     change = 0
     tries = 0
+    speed = s
     while(button.value() == 1 or tries < 3):
-        speed = s
         speaker.duty_u16(32768)
         if(button.value() == 0):
             end = True
             break
-        for i in range(len(level)*2-1):
+        for i in range(len(level)*2-2):
             if end:
                 break
             if(button.value() == 0):
@@ -185,8 +185,8 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     ledStrip[currNote] = stripList[currNote]
                     ledStrip[currNote + 1] = off
                 ledStrip.write()
-            if(i >= len(level)):
-                currNote = len(level) - (i - len(level) + 1)
+            elif(i >= len(level)):
+                currNote = len(level) - (i - len(level) + 2)
                 if(currNote != len(level)-1):
                     ledStrip[currNote] = stripList[currNote]
                     ledStrip[currNote + 1] = off
@@ -197,11 +197,11 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
             if(button.value() == 0):
                 end = True
                 break
-            if(mic.read_u16() < 27500):
-                change = round(((mic.read_u16())*3/200000), 3)  #tune these numbers, random guess rn
-                if(speed <= playerList[p].getSpeed()*.25 or speed - change <= 0):
+            if(mic.read_u16() > 40000):
+                change = round(((mic.read_u16())/200000), 3)  #tune these numbers, random guess rn
+                if(speed - change <= playerList[p].getSpeed()*.25):
                     speed += uniform(0, change)
-                elif(speed >= playerList[p].getSpeed()*2 or speed + change >= playerList[p].getSpeed()*3):
+                elif(speed + change >= playerList[p].getSpeed()*3):
                     speed += uniform(-change, 0)
                 else:
                     speed += uniform(-change, change)
@@ -213,9 +213,7 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                 if(button.value() == 0):
                     end = True
                     break
-            print(change)
-            print(mic.read_u16())
-            print(speed)
+            print(f"Change: {change}, Speed: {speed}, Level: {mic.read_u16()}")
         tries += 1
     sleep(0.25)
     speaker.duty_u16(0)
@@ -224,21 +222,23 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
     led.off()
     clearStrip()
     if tries == 3:
-        playerList[p].changeScore(-1)
-        playerList[p].changeSpeed(-.1 if playerList[p].getSpeed() > 0.1 else 0)
+        if(playerList[p].getScore >= 1):
+            playerList[p].changeScore(-1)
+        playerList[p].changeSpeed(.3)
         lcdType(lcd, "You can't take that long!")
     elif(currNote == correctNote):
         playerList[p].changeScore(1)
         if(playerList[p].getLevel() == len(levelList) - 1):
             playerList[p].setLevel(0)
-            playerList[p].changeSpeed(0.3)
+            playerList[p].changeSpeed(-0.3 if playerList[p].getSpeed() >= 0.45 else -(playerList[p].getSpeed()-.15) )
         else:
             playerList[p].changeLevel(1)
-        playerList[p].changeSpeed(.1)
+            playerList[p].changeSpeed(-.1 if playerList[p].getSpeed() >= 0.25 else -(playerList[p].getSpeed()-.15))
         lcdType(lcd, "Correct! One point towards that promotion")
     else:
-        playerList[p].changeScore(-1)
-        playerList[p].changeSpeed(-.1 if playerList[p].getSpeed() > 0.1 else 0)
+        if(playerList[p].getScore() >= 1):
+            playerList[p].changeScore(-1)
+        playerList[p].changeSpeed(.2)
         lcdType(lcd, "Incorrect. Your boss didn't like that...")
     lcdType(lcd, f"Player {playNum + 1}: {playerList[playNum].getScore()}")
 
@@ -252,6 +252,7 @@ It is promotion season and everyone is fighting for the limited spot, so you bet
 It takes a lot of effort to tune to the right pitch, and your coworkers will be working to sabotage you.
    Good luck!""")
         '''
+        clearStrip()
         playerList = []
         rfidList = []
         anyWin = False
@@ -262,7 +263,7 @@ It takes a lot of effort to tune to the right pitch, and your coworkers will be 
     tot = 0
     while(anyWin == False):
         p = tot % len(playerList)
-        game(playerList[p].getLevel(), p, playerList[p].getSpeed())
+        game(levelList[playerList[p].getLevel()], p, playerList[p].getSpeed())
         if(playerList[p].getScore() >= 5):
             playerList[p].win()
             anyWin = True

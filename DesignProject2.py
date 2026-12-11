@@ -165,7 +165,7 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
     change = 0
     tries = 0
     speed = s
-    while(button.value() == 1 or tries < 3):
+    while(button.value() == 1 and tries < 3):
         speaker.duty_u16(32768)
         if(button.value() == 0):
             end = True

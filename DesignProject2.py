@@ -212,6 +212,8 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
                     end = True
                     break
             print(f"Change: {change}, Speed: {speed}, Level: {mic.read_u16()}")
+        if(button.value() == 0):
+            break
         tries += 1
     sleep(0.25)
     speaker.duty_u16(0)
@@ -264,3 +266,4 @@ It takes a lot of effort to tune to the right pitch, and your coworkers will be 
             anyWin = True
         tot += 1
     lcdType(lcd, f"Congratulations Player {p + 1} for getting that promotion!!! Better luck next time everyone else.")
+

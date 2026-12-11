@@ -146,7 +146,7 @@ def rfidScan(): #scan RFID, num players, create objects
                 idList.append(rfidVal)
     if(len(idList) == 0):
         lcdType(lcd, "No players registered, please register players")
-        rfidScan()
+        playList, idList = rfidScan()
     return playList, idList
 
 def game(level, playNum, s): #level - list containing scale, p - player number in list, s - speed

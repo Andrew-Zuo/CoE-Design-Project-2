@@ -13,7 +13,6 @@ from random import randint, uniform
 
 onOffPin = 20
 buttonPin = 15
-ledPin = 16
 ledStripPin = 2
 micPin = 26
 speakerPin = 3
@@ -30,7 +29,6 @@ rstPin = 14
 
 onOff = Pin(onOffPin, Pin.OUT)
 button = Pin(buttonPin, Pin.IN, Pin.PULL_UP)
-led = Pin(ledPin, Pin.OUT)
 ledStrip = NeoPixel(Pin(ledStripPin), 8)
 mic = ADC(Pin(micPin))
 speaker = PWM(Pin(speakerPin))
@@ -217,12 +215,9 @@ def game(level, playNum, s): #level - list containing scale, p - player number i
         tries += 1
     sleep(0.25)
     speaker.duty_u16(0)
-    while(button.value() == 0):
-        led.on()
-    led.off()
     clearStrip()
     if tries == 3:
-        if(playerList[p].getScore >= 1):
+        if(playerList[p].getScore() >= 1):
             playerList[p].changeScore(-1)
         playerList[p].changeSpeed(.3)
         lcdType(lcd, "You can't take that long!")
